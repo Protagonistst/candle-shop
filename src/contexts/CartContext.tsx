@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Product } from '../../shared/types';
 import { useProducts } from './ProductsContext';
 
@@ -55,10 +55,19 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   }, [stored]);
 
-  // Drop lines whose product disappeared from the catalog.
+  // Keep the bag in line with the latest catalog: drop removed or sold-out products and
+  // cap quantities at what is in stock, so checkout does not fail on a stale bag.
   useEffect(() => {
     if (loading || products.length === 0) return;
-    setStored((prev) => prev.filter((l) => products.some((p) => p.id === l.productId)));
+    setStored((prev) => {
+      const next = prev.flatMap((l) => {
+        const p = products.find((x) => x.id === l.productId);
+        const quantity = p ? Math.min(l.quantity, p.stock, MAX_PER_ITEM) : 0;
+        return quantity > 0 ? [{ ...l, quantity }] : [];
+      });
+      const changed = next.length !== prev.length || next.some((l, i) => l.quantity !== prev[i].quantity);
+      return changed ? next : prev;
+    });
   }, [loading, products]);
 
   const lines = useMemo(
@@ -70,6 +79,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
     [stored, products],
   );
 
+  const openCart = useCallback(() => setIsOpen(true), []);
+  const closeCart = useCallback(() => setIsOpen(false), []);
+
   const clamp = (product: Product, qty: number) => Math.max(0, Math.min(qty, product.stock, MAX_PER_ITEM));
 
   const value: CartState = {
@@ -77,8 +89,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
     itemCount: lines.reduce((n, l) => n + l.quantity, 0),
     subtotal: lines.reduce((s, l) => s + l.product.price * l.quantity, 0),
     isOpen,
-    openCart: () => setIsOpen(true),
-    closeCart: () => setIsOpen(false),
+    openCart,
+    closeCart,
     addToCart: (product, quantity = 1) => {
       setStored((prev) => {
         const existing = prev.find((l) => l.productId === product.id);

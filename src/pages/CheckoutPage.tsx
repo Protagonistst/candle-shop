@@ -8,6 +8,7 @@ import { Spinner } from '../components/ui';
 import { useCart } from '../contexts/CartContext';
 import { useProducts } from '../contexts/ProductsContext';
 import { ApiRequestError, api, errorMessage } from '../lib/api';
+import { rememberOrder } from '../lib/orderCache';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
 
 // ---------- card helpers ----------
@@ -205,7 +206,10 @@ const CheckoutPage = () => {
       completed.current = true;
       clearCart();
       reload(); // stock changed
-      navigate(`/order/${res.order.id}?token=${res.accessToken}`, { replace: true });
+      // Hand the confirmed order to the next page directly. On serverless hosts the follow-up
+      // request can land on a different instance that has not seen this order yet.
+      rememberOrder(res.order);
+      navigate(`/order/${res.order.id}?token=${res.accessToken}`, { replace: true, state: { order: res.order } });
     } catch (err) {
       setSubmitting(false);
       if (err instanceof ApiRequestError) {

@@ -23,6 +23,9 @@ const sample: {
   { daysAgo: 1, first: 'Sam', last: 'Whitaker', city: 'Boulder', state: 'CO', items: [[2, 1], [4, 1]], status: 'paid' },
 ];
 
+// Fixed ids so every server instance (e.g. separate Vercel functions) shows the same sample orders.
+const SEED_IDS = ['7KQ2MD', 'R4HW9T', 'C8NB3X', 'P2VF6J', 'M9TZ4K', 'H3XQ8R', 'W6DL2N'];
+
 const flow: OrderStatus[] = ['paid', 'processing', 'shipped', 'delivered'];
 const notes: Record<OrderStatus, string> = {
   paid: 'Payment received',
@@ -44,7 +47,7 @@ export function buildSeedOrders(products: Product[]): Order[] {
     const { subtotal, discount, shipping, tax, total } = computeQuote(items, method);
     const steps = flow.slice(0, flow.indexOf(s.status) + 1);
     return {
-      id: `AG-${randomId(6)}`,
+      id: `AG-${SEED_IDS[i]}`,
       accessToken: randomId(24),
       createdAt: created.toISOString(),
       status: s.status,
@@ -58,7 +61,7 @@ export function buildSeedOrders(products: Product[]): Order[] {
       items,
       totals: { subtotal, discount, shipping, tax, total },
       promoCode: null,
-      payment: { provider: 'demo', transactionId: `txn_${randomId(14)}`, brand: 'Visa', last4: '4242', status: 'captured' },
+      payment: { provider: 'demo', transactionId: `txn_DEMO${SEED_IDS[i]}0000`, brand: 'Visa', last4: '4242', status: 'captured' },
       timeline: steps.map((st, k) => ({
         status: st,
         at: new Date(created.getTime() + k * 26 * 3_600_000).toISOString(),

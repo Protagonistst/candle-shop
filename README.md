@@ -5,6 +5,8 @@ It covers the whole buying journey: browsing, product pages, a persistent bag, a
 with server-side pricing and a test-mode payment gateway, order confirmation, order tracking
 and an admin dashboard for running the shop.
 
+**Live demo:** https://candle-shop-one.vercel.app
+
 > **Demo only.** Amber & Glow is not a real business. No real payments are taken and nothing ships.
 > The payment gateway only accepts published test card numbers.
 

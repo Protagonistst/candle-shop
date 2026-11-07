@@ -43,6 +43,8 @@ function rateLimit(limit: number, windowMs: number) {
   return (req: Request, _res: Response, next: NextFunction) => {
     const key = req.ip ?? 'unknown';
     const now = Date.now();
+    // Drop expired entries now and then so the map cannot grow without bound.
+    if (hits.size > 5000) for (const [k, v] of hits) if (v.reset < now) hits.delete(k);
     const entry = hits.get(key);
     if (!entry || entry.reset < now) {
       hits.set(key, { count: 1, reset: now + windowMs });
@@ -99,7 +101,7 @@ const checkoutSchema = quoteSchema.extend({
     city: text('City', 80),
     state: text('State', 40),
     postalCode: z.string().trim().regex(/^[A-Za-z0-9 -]{3,10}$/, 'Enter a valid postal code'),
-    country: z.literal('US', { errorMap: () => ({ message: 'We currently ship within the US only' }) }),
+    country: z.literal('US', { error: 'We currently ship within the US only' }),
   }),
   card: z.object({
     number: z.string().min(12, 'Enter your card number').max(23),
@@ -113,9 +115,7 @@ const checkoutSchema = quoteSchema.extend({
 const contactSchema = z.object({
   name: text('Name', 80),
   email: z.string().trim().email('Enter a valid email address').max(160),
-  subject: z.enum(['order', 'product', 'wholesale', 'custom', 'other'], {
-    errorMap: () => ({ message: 'Choose a subject' }),
-  }),
+  subject: z.enum(['order', 'product', 'wholesale', 'custom', 'other'], { error: 'Choose a subject' }),
   message: z.string().trim().min(10, 'Tell us a little more (10 characters minimum)').max(2000),
 });
 
@@ -354,7 +354,8 @@ export function createApp() {
         const day = new Date();
         day.setHours(0, 0, 0, 0);
         day.setDate(day.getDate() - d);
-        const key = day.toISOString().slice(0, 10);
+        // Local calendar date, not toISOString(), which would shift the day in non-UTC time zones.
+        const key = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
         const dayOrders = live.filter((o) => {
           const c = new Date(o.createdAt);
           c.setHours(0, 0, 0, 0);

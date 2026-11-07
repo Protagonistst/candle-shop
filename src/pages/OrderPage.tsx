@@ -1,17 +1,21 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { CheckCircle2, Copy, CopyCheck } from 'lucide-react';
 import OrderDetails, { type PublicOrder } from '../components/OrderDetails';
 import { Spinner } from '../components/ui';
 import { api, errorMessage } from '../lib/api';
+import { recallOrder } from '../lib/orderCache';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
 
 const OrderPage = () => {
   const { id = '' } = useParams();
   const [params] = useSearchParams();
+  const location = useLocation();
   const token = params.get('token') ?? '';
-  const [order, setOrder] = useState<PublicOrder | null>(null);
+  const passed = (location.state as { order?: PublicOrder } | null)?.order;
+  const known = passed?.id === id ? passed : recallOrder(id);
+  const [order, setOrder] = useState<PublicOrder | null>(known);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   useDocumentTitle(`Order ${id}`);
@@ -20,8 +24,13 @@ const OrderPage = () => {
     const ctrl = new AbortController();
     api<{ order: PublicOrder }>(`/orders/${encodeURIComponent(id)}?token=${encodeURIComponent(token)}`, { signal: ctrl.signal })
       .then((d) => setOrder(d.order))
-      .catch((e) => (e as Error).name !== 'AbortError' && setError(errorMessage(e)));
+      .catch((e) => {
+        // Keep showing the order we already have if the refresh fails.
+        if ((e as Error).name !== 'AbortError' && !known) setError(errorMessage(e));
+      });
     return () => ctrl.abort();
+    // `known` only matters for the first load of this id.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, token]);
 
   if (error) {

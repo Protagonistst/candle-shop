@@ -181,7 +181,7 @@ const AdminPage = () => {
             ))}
           </div>
           <div className="mt-2 flex justify-between text-[11px] text-smoke">
-            <span>{new Date(data.days[0].date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
+            <span>{new Date(`${data.days[0].date}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
             <span>Today</span>
           </div>
         </div>
